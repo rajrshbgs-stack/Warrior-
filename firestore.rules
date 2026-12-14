@@ -1,0 +1,217 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.commanderName is string && data.commanderName.size() >= 1 && data.commanderName.size() <= 60 &&
+             data.stream in ['PCM', 'PCM_CS', 'PCM_PE'] &&
+             data.targetYear is int && data.targetYear >= 2026 && data.targetYear <= 2032 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+             data.lastActiveDate is string && data.lastActiveDate.size() <= 20 &&
+             data.tasksCompletedCount is int && data.tasksCompletedCount >= 0 &&
+             data.testsTakenCount is int && data.testsTakenCount >= 0 &&
+             data.unlockedBadges is list && data.unlockedBadges.size() <= 30 &&
+             (data.unlockedBadges.size() == 0 || data.unlockedBadges[0] is string);
+    }
+
+    function isValidDailyTask(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.subject in ['PHYSICS', 'CHEMISTRY', 'MATHEMATICS'] &&
+             data.classLevel in ['CLASS_11', 'CLASS_12', 'BOTH'] &&
+             data.chapterName is string && data.chapterName.size() <= 100 &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.targetDate is string && data.targetDate.size() >= 1 && data.targetDate.size() <= 20 &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 600 &&
+             data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 500 &&
+             data.completed is bool &&
+             data.pinnedToHome is bool;
+    }
+
+    function isValidTestAttempt(data, userId) {
+      return data.userId == userId &&
+             data.level in ['BOARD', 'MAINS', 'ADVANCED'] &&
+             data.subject in ['PHYSICS', 'CHEMISTRY', 'MATHEMATICS', 'FULL_PCM'] &&
+             data.classLevel in ['CLASS_11', 'CLASS_12', 'BOTH'] &&
+             data.score is int && data.score >= -200 && data.score <= 400 &&
+             data.maxScore is int && data.maxScore >= 1 && data.maxScore <= 400 &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 100 &&
+             data.wrongCount is int && data.wrongCount >= 0 && data.wrongCount <= 100 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 1000 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 14400;
+    }
+
+    function isValidChapterProgress(data, userId, chapterId) {
+      return data.userId == userId &&
+             data.chapterId == chapterId &&
+             data.chapterId is string && data.chapterId.size() >= 1 && data.chapterId.size() <= 80 &&
+             data.subject in ['PHYSICS', 'CHEMISTRY', 'MATHEMATICS'] &&
+             data.classLevel in ['CLASS_11', 'CLASS_12'] &&
+             data.masteryPercent is int && data.masteryPercent >= 0 && data.masteryPercent <= 100 &&
+             data.notesRead is bool &&
+             data.bookmarked is bool &&
+             data.revisionCount is int && data.revisionCount >= 0 && data.revisionCount <= 500;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'commanderName', 'stream', 'targetYear', 'xp',
+                         'streakDays', 'lastActiveDate', 'tasksCompletedCount',
+                         'testsTakenCount', 'unlockedBadges', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'commanderName', 'stream', 'targetYear', 'xp',
+                         'streakDays', 'lastActiveDate', 'tasksCompletedCount',
+                         'testsTakenCount', 'unlockedBadges', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'commanderName', 'stream', 'targetYear', 'xp', 'streakDays',
+                         'lastActiveDate', 'tasksCompletedCount', 'testsTakenCount',
+                         'unlockedBadges', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'subject', 'classLevel', 'chapterName',
+                           'priority', 'targetDate', 'durationMinutes', 'xpReward',
+                           'completed', 'pinnedToHome', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'subject', 'classLevel', 'chapterName',
+                           'priority', 'targetDate', 'durationMinutes', 'xpReward',
+                           'completed', 'pinnedToHome', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDailyTask(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidDailyTask(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'subject', 'classLevel', 'chapterName', 'priority',
+                           'targetDate', 'durationMinutes', 'xpReward', 'completed',
+                           'pinnedToHome', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /testAttempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(attemptId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'level', 'subject', 'classLevel', 'score',
+                           'maxScore', 'correctCount', 'wrongCount', 'totalQuestions',
+                           'xpEarned', 'durationSeconds', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'level', 'subject', 'classLevel', 'score',
+                           'maxScore', 'correctCount', 'wrongCount', 'totalQuestions',
+                           'xpEarned', 'durationSeconds', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTestAttempt(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(attemptId);
+      }
+
+      match /chapterProgress/{chapterId} {
+        allow get: if isOwner(userId) && isValidId(chapterId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(chapterId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'chapterId', 'subject', 'classLevel',
+                           'masteryPercent', 'notesRead', 'bookmarked',
+                           'revisionCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'chapterId', 'subject', 'classLevel',
+                           'masteryPercent', 'notesRead', 'bookmarked',
+                           'revisionCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidChapterProgress(incoming(), userId, chapterId) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(chapterId) &&
+                         isValidChapterProgress(incoming(), userId, chapterId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().chapterId == existing().chapterId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'masteryPercent', 'notesRead', 'bookmarked',
+                           'revisionCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(chapterId);
+      }
+    }
+  }
+}

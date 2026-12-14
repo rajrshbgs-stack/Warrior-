@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Ravish Yadav's JEE 2028 Command Center profile, XP, streak, and unlocked awards.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "commanderName": { "type": "string" },
+        "stream": { "type": "string", "enum": ["PCM", "PCM_CS", "PCM_PE"] },
+        "targetYear": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "lastActiveDate": { "type": "string" },
+        "tasksCompletedCount": { "type": "integer" },
+        "testsTakenCount": { "type": "integer" },
+        "unlockedBadges": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp" }
+      },
+      "required": ["userId", "commanderName", "stream", "targetYear", "xp", "streakDays", "lastActiveDate", "tasksCompletedCount", "testsTakenCount", "unlockedBadges", "createdAt", "updatedAt"]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "A daily study task in the PCM planner that can be pinned to the home screen.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "subject": { "type": "string", "enum": ["PHYSICS", "CHEMISTRY", "MATHEMATICS"] },
+        "classLevel": { "type": "string", "enum": ["CLASS_11", "CLASS_12", "BOTH"] },
+        "chapterName": { "type": "string" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "targetDate": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "xpReward": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "pinnedToHome": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp" }
+      },
+      "required": ["userId", "title", "subject", "classLevel", "chapterName", "priority", "targetDate", "durationMinutes", "xpReward", "completed", "pinnedToHome", "createdAt", "updatedAt"]
+    },
+    "TestAttempt": {
+      "title": "TestAttempt",
+      "description": "Completed mock test record across Board, JEE Mains, or JEE Advanced difficulty.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "level": { "type": "string", "enum": ["BOARD", "MAINS", "ADVANCED"] },
+        "subject": { "type": "string", "enum": ["PHYSICS", "CHEMISTRY", "MATHEMATICS", "FULL_PCM"] },
+        "classLevel": { "type": "string", "enum": ["CLASS_11", "CLASS_12", "BOTH"] },
+        "score": { "type": "integer" },
+        "maxScore": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "wrongCount": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp" }
+      },
+      "required": ["userId", "level", "subject", "classLevel", "score", "maxScore", "correctCount", "wrongCount", "totalQuestions", "xpEarned", "durationSeconds", "createdAt", "updatedAt"]
+    },
+    "ChapterProgress": {
+      "title": "ChapterProgress",
+      "description": "Mastery tracking and bookmarking for Class 11 and Class 12 PCM chapters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "chapterId": { "type": "string" },
+        "subject": { "type": "string", "enum": ["PHYSICS", "CHEMISTRY", "MATHEMATICS"] },
+        "classLevel": { "type": "string", "enum": ["CLASS_11", "CLASS_12"] },
+        "masteryPercent": { "type": "integer" },
+        "notesRead": { "type": "boolean" },
+        "bookmarked": { "type": "boolean" },
+        "revisionCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp" }
+      },
+      "required": ["userId", "chapterId", "subject", "classLevel", "masteryPercent", "notesRead", "bookmarked", "revisionCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile, XP, streak, and awards."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "Daily planner tasks scoped by user."
+    },
+    "/users/{userId}/testAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/TestAttempt" },
+      "description": "Completed Board, Mains, and Advanced test attempts."
+    },
+    "/users/{userId}/chapterProgress/{chapterId}": {
+      "schema": { "$ref": "#/entities/ChapterProgress" },
+      "description": "Per-chapter notes mastery and bookmarks."
+    }
+  }
+}

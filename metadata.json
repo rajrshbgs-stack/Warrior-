@@ -1,0 +1,6 @@
+{
+  "name": "JEE 2028",
+  "description": "Ravish Yadav's JEE 2028 Command Center with PCM daily planner, Hinglish AI tutor, animated topic visualizers, and Board/Mains/Advanced test engine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
